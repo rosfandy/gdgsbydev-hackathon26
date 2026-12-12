@@ -1,0 +1,50 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - $_AR_HOSTNAME/$PROJECT_ID/$_REPO/$_SERVICE:$COMMIT_SHA
+      - -t
+      - $_AR_HOSTNAME/$PROJECT_ID/$_REPO/$_SERVICE:latest
+      - .
+
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - $_AR_HOSTNAME/$PROJECT_ID/$_REPO/$_SERVICE:$COMMIT_SHA
+
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - $_AR_HOSTNAME/$PROJECT_ID/$_REPO/$_SERVICE:latest
+
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - $_SERVICE
+      - --image=$_AR_HOSTNAME/$PROJECT_ID/$_REPO/$_SERVICE:$COMMIT_SHA
+      - --region=$_DEPLOY_REGION
+      - --platform=managed
+      - --allow-unauthenticated
+      - --memory=1Gi
+      - --cpu=1
+      - --concurrency=80
+      - --min-instances=0
+      - --max-instances=5
+      - --set-env-vars=NODE_ENV=production,VERTEX_LOCATION=us-central1
+      - --set-secrets=API_KEY=BEEBOT_GEMINI_API_KEY:latest,DATABASE_URL=BEEBOT_DATABASE_URL:latest
+
+images:
+  - $_AR_HOSTNAME/$PROJECT_ID/$_REPO/$_SERVICE:$COMMIT_SHA
+  - $_AR_HOSTNAME/$PROJECT_ID/$_REPO/$_SERVICE:latest
+
+substitutions:
+  _AR_HOSTNAME: asia-southeast1-docker.pkg.dev
+  _REPO: beebot-repo
+  _SERVICE: beebot-service
+  _DEPLOY_REGION: asia-southeast1
+
+options:
+  logging: CLOUD_LOGGING_ONLY
